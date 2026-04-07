@@ -1,16 +1,24 @@
 const typeDefs = `#graphql
 
   type Follow {
-
+    _id: ID
+    followingId: ID
+    followerId: ID
+    createdAt: date
+    updatedAt: date
   }
 
   type Query {
-
+    follows: [Follow]
   }
 `;
 
 const resolvers = {
-  Query: {},
+  Query: {
+    follows: () => {
+      return [];
+    },
+  },
 };
 
 module.exports = {
