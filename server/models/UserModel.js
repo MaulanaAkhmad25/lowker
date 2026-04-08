@@ -54,6 +54,19 @@ class UserModel {
       email: newUser.email,
     };
   }
+
+  static async findByUsername(username) {
+    return await this.collection().findOne({ username });
+  }
+
+  static async findUser(name = "") {
+    return await this.collection().findOne({
+      $or: [
+        { name: { $regex: name, $options: "i" } },
+        { username: { $regex: name, $options: "i" } },
+      ],
+    });
+  }
 }
 
 module.exports = UserModel;
