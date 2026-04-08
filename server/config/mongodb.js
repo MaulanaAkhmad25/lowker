@@ -1,5 +1,5 @@
 require("dotenv").config();
-const { MongoClient, ServerApiVersion } = require("mongodb");
+const { MongoClient } = require("mongodb");
 // const uri =
 //   "mongodb+srv://maulanaakhmad:<db_password>@cluster0.bcbxomc.mongodb.net/?appName=Cluster0";
 const uri = process.env.MONGODB_URI;

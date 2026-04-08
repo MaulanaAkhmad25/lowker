@@ -60,12 +60,15 @@ class UserModel {
   }
 
   static async findUser(name = "") {
-    return await this.collection().findOne({
-      $or: [
-        { name: { $regex: name, $options: "i" } },
-        { username: { $regex: name, $options: "i" } },
-      ],
-    });
+    const users = await this.collection()
+      .find({
+        $or: [
+          { name: { $regex: name, $options: "i" } },
+          { username: { $regex: name, $options: "i" } },
+        ],
+      })
+      .toArray();
+    return users;
   }
 }
 

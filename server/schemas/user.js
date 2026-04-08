@@ -9,7 +9,6 @@ const typeDefs = `#graphql
     name: String
     username: String
     email: String
-    password: String
   }
 
   type LoginResponse {
@@ -18,7 +17,7 @@ const typeDefs = `#graphql
   }
 
   type Query {
-    users: [User]
+    searchUser(name: String): [User]
   }
 
   type Mutation {
@@ -29,15 +28,8 @@ const typeDefs = `#graphql
 
 const resolvers = {
   Query: {
-    users: () => {
-      return [
-        {
-          name: "Maulana Akhmad",
-          username: "maulanaakhmad",
-          email: "maulana@mail.com",
-          password: "123456",
-        },
-      ];
+    searchUser: async (_, { name }) => {
+      return await UserModel.findUser(name);
     },
   },
   Mutation: {
