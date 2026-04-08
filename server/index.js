@@ -1,71 +1,11 @@
+require("dotenv").config();
 const { ApolloServer } = require("@apollo/server");
 const { startStandaloneServer } = require("@apollo/server/standalone");
 const { userTypeDefs, userResolvers } = require("./schemas/user");
 const { postTypeDefs, postResolvers } = require("./schemas/post");
 const { followTypeDefs, followResolvers } = require("./schemas/follow");
-
-const books = [
-  {
-    title: "The Awakening",
-    author: "Kate Chopin",
-  },
-  {
-    title: "City of Glass",
-    author: "Paul Auster",
-  },
-];
-
-// const typeDefs = `#graphql
-
-//   type Book {
-//     title: String
-//     author: String
-//   }
-
-//   type Author {
-//     id: ID
-//     name: String
-//     age: Int
-//     isActive: Boolean
-//   }
-
-//   type Query {
-//     books: [Book]
-//     authors: [Author]
-//     booksByTitle(title: String): [Book]
-//   }
-// `;
-
-// const resolvers = {
-//   Query: {
-//     books: () => {
-//       return books;
-//     },
-//     authors: () => {
-//       return [
-//         {
-//           id: "1",
-//           name: "Momol",
-//           age: 26,
-//           isActive: true,
-//         },
-//         {
-//           id: "2",
-//           name: "Bambang",
-//           age: 45,
-//           isActive: true,
-//         },
-//       ];
-//     },
-//     booksByTitle: (_, args) => {
-//       const { title } = args;
-//       const filteredBooks = books.filter((el) =>
-//         el.title.toLowerCase().includes(title.toLowerCase()),
-//       );
-//       return filteredBooks;
-//     },
-//   },
-// };
+const { verifyToken } = require("./helpers/jwt");
+const UserModel = require("./models/UserModel");
 
 const server = new ApolloServer({
   typeDefs: [userTypeDefs, postTypeDefs, followTypeDefs],
@@ -74,6 +14,31 @@ const server = new ApolloServer({
 
 startStandaloneServer(server, {
   listen: { port: 3000 },
+  context: ({ req }) => {
+    return {
+      auth: async () => {
+        const authorization = req.headers.authorization;
+
+        if (!authorization) {
+          throw new Error("Please login first");
+        }
+
+        const [type, token] = authorization.split(" ");
+
+        if (type !== "Bearer" || !token) {
+          throw new Error("Please login first");
+        }
+
+        try {
+          const decoded = verifyToken(token);
+          const user = await UserModel.findByUsername(decoded.username);
+          return user;
+        } catch (error) {
+          throw new Error("Invalid token");
+        }
+      },
+    };
+  },
 }).then(({ url }) => {
   console.log(`🚀  Server ready at: ${url}`);
 });

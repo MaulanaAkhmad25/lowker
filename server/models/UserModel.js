@@ -1,5 +1,6 @@
 const { database } = require("../config/mongodb");
 const { hash } = require("../helpers/bcrypt");
+const { ObjectId } = require("mongodb");
 
 class UserModel {
   static collection() {
@@ -57,6 +58,10 @@ class UserModel {
 
   static async findByUsername(username) {
     return await this.collection().findOne({ username });
+  }
+
+  static async findById(id) {
+    return await this.collection().findOne({ _id: new ObjectId(id) });
   }
 
   static async findUser(name = "") {
