@@ -65,7 +65,8 @@ const typeDefs = `#graphql
   type Mutation {
     createPost(content: String, tags: [String], imgUrl: String): Post
     commentPost(postId: ID!, content: String): Comment
-    likePost(postId: ID!): Like
+    likePost(postId: ID!): String
+    unlikePost(postId: ID!): String
   }
 `;
 
@@ -125,14 +126,43 @@ const resolvers = {
       if (!post) {
         throw new Error("Post not found");
       }
+
+      const existingLike = await PostModel.findExistingLike(
+        postId,
+        user.username,
+      );
+
+      if (existingLike) {
+        throw new Error("You already liked this post");
+      }
+
       const newLike = {
-        name: user.name,
+        username: user.username,
         createdAt: new Date(),
         updatedAt: new Date(),
       };
-      post.likes.push(newLike);
-      await PostModel.updatePost(postId, post);
-      return newLike;
+
+      await PostModel.addNewLike(postId, newLike);
+      return "Post liked successfully";
+    },
+    unlikePost: async (_, { postId }, { auth }) => {
+      const user = await auth();
+      const post = await PostModel.getPostById(postId);
+      if (!post) {
+        throw new Error("Post not found");
+      }
+
+      const existingLike = await PostModel.findExistingLike(
+        postId,
+        user.username,
+      );
+
+      if (!existingLike) {
+        throw new Error("You have not liked this post");
+      }
+
+      await PostModel.removeLike(postId, user.username);
+      return "Post unliked successfully";
     },
   },
 };

@@ -86,21 +86,53 @@ class PostModel {
   }
 
   static async addNewComment(postId, newComment) {
-    const result = await this.collection().findOneAndUpdate(
-      {
-        _id: new ObjectId(postId),
-      },
+    const result = await this.collection().updateOne(
+      { _id: new ObjectId(postId) },
       {
         $push: {
           comments: newComment,
         },
       },
-      {
-        returnDocument: "after",
-      },
     );
 
     return newComment;
+  }
+
+  static async addNewLike(postId, newLike) {
+    const addedNewLike = await this.collection().updateOne(
+      {
+        _id: new ObjectId(postId),
+      },
+      {
+        $push: {
+          likes: newLike,
+        },
+      },
+    );
+
+    return addedNewLike;
+  }
+
+  static async findExistingLike(postId, username) {
+    const post = await this.collection().findOne({
+      _id: new ObjectId(postId),
+      "likes.username": username,
+    });
+    return post;
+  }
+
+  static async removeLike(postId, username) {
+    const result = await this.collection().updateOne(
+      {
+        _id: new ObjectId(postId),
+      },
+      {
+        $pull: {
+          likes: { username },
+        },
+      },
+    );
+    return result;
   }
 }
 
