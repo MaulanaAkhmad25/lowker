@@ -64,6 +64,8 @@ const typeDefs = `#graphql
 
   type Mutation {
     createPost(content: String, tags: [String], imgUrl: String): Post
+    commentPost(postId: ID!, content: String): Comment
+    likePost(postId: ID!): Like
   }
 `;
 
@@ -94,6 +96,43 @@ const resolvers = {
       };
 
       return await PostModel.createPost(newPost);
+    },
+    commentPost: async (_, { postId, content }, { auth }) => {
+      const user = await auth();
+
+      const post = await PostModel.getPostById(postId);
+      if (!post) {
+        throw new Error("Post not found");
+      }
+
+      if (!content) {
+        throw new Error("Comment content cannot be empty");
+      }
+
+      const newComment = {
+        name: user.name,
+        content,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+
+      const result = await PostModel.addNewComment(postId, newComment);
+      return result;
+    },
+    likePost: async (_, { postId }, { auth }) => {
+      const user = await auth();
+      const post = await PostModel.getPostById(postId);
+      if (!post) {
+        throw new Error("Post not found");
+      }
+      const newLike = {
+        name: user.name,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      post.likes.push(newLike);
+      await PostModel.updatePost(postId, post);
+      return newLike;
     },
   },
 };

@@ -84,6 +84,24 @@ class PostModel {
 
     return result[0];
   }
+
+  static async addNewComment(postId, newComment) {
+    const result = await this.collection().findOneAndUpdate(
+      {
+        _id: new ObjectId(postId),
+      },
+      {
+        $push: {
+          comments: newComment,
+        },
+      },
+      {
+        returnDocument: "after",
+      },
+    );
+
+    return newComment;
+  }
 }
 
 module.exports = PostModel;
