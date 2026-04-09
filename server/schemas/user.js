@@ -9,6 +9,16 @@ const typeDefs = `#graphql
     name: String
     username: String
     email: String
+    followings: [Follow]
+    followers: [Follow]
+    followingUsers: [UserPreview]
+    followerUsers: [UserPreview]
+  }
+
+  type UserPreview {
+    _id: ID
+    name: String
+    username: String
   }
 
   type LoginResponse {
@@ -18,6 +28,7 @@ const typeDefs = `#graphql
 
   type Query {
     searchUser(name: String): [User]
+    getUserById(id: ID!): User
   }
 
   type Mutation {
@@ -30,6 +41,9 @@ const resolvers = {
   Query: {
     searchUser: async (_, { name }) => {
       return await UserModel.findUser(name);
+    },
+    getUserById: async (_, { id }) => {
+      return await UserModel.getUserById(id);
     },
   },
   Mutation: {
