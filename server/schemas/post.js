@@ -1,33 +1,65 @@
 const PostModel = require("../models/PostModel");
 const typeDefs = `#graphql
 
+  type Author {
+    _id: ID
+    name: String
+    username: String
+  }
+
+  type PostPreview {
+    _id: ID
+    author: Author
+    content: String
+    imgUrl: String
+    tags: [String]
+    likeNumbers: Int
+    commentNumbers: Int
+    createdAt: String
+    updatedAt: String
+  }
+
+  type PostDetail {
+    _id: ID
+    author: Author
+    content: String
+    imgUrl: String
+    tags: [String]
+    likes: [Like]
+    comments: [Comment]
+    createdAt: String
+    updatedAt: String
+  }
+
   type Post {
     _id: ID
-    content: String
-    tags: [String]
-    imgUrl: String
     authorId: ID
-    comments: [Comment]
+    author: Author
+    content: String
+    imgUrl: String
+    tags: [String]
     likes: [Like]
+    comments: [Comment]
     createdAt: String
     updatedAt: String
   }
 
   type Comment {
+    name: String
     content: String
-    username: String
     createdAt: String
     updatedAt: String
   }
 
   type Like {
-    username: String
+    name: String
     createdAt: String
     updatedAt: String
   }
 
   type Query {
-    posts: [Post]
+    posts: [PostPreview]
+    getPostById(id: ID!): PostDetail
   }
 
   type Mutation {
@@ -37,8 +69,11 @@ const typeDefs = `#graphql
 
 const resolvers = {
   Query: {
-    posts: () => {
-      return [];
+    posts: async () => {
+      return await PostModel.getAllPosts();
+    },
+    getPostById: async (_, { id }) => {
+      return await PostModel.getPostById(id);
     },
   },
   Mutation: {
