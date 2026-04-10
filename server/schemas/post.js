@@ -1,3 +1,4 @@
+const redis = require("../config/redis");
 const PostModel = require("../models/PostModel");
 const typeDefs = `#graphql
 
@@ -66,14 +67,21 @@ const typeDefs = `#graphql
     createPost(content: String, tags: [String], imgUrl: String): Post
     commentPost(postId: ID!, content: String): Comment
     likePost(postId: ID!): String
-    unlikePost(postId: ID!): String
   }
 `;
 
 const resolvers = {
   Query: {
     posts: async () => {
-      return await PostModel.getAllPosts();
+      const cachedPosts = await redis.get("posts:all");
+      if (cachedPosts) {
+        return JSON.parse(cachedPosts);
+      }
+
+      const posts = await PostModel.getAllPosts();
+
+      await redis.set("posts:all", JSON.stringify(posts));
+      return posts;
     },
     getPostById: async (_, { id }) => {
       return await PostModel.getPostById(id);
@@ -95,6 +103,8 @@ const resolvers = {
         createdAt: new Date(),
         updatedAt: new Date(),
       };
+
+      await redis.del("posts:all");
 
       return await PostModel.createPost(newPost);
     },
@@ -133,36 +143,18 @@ const resolvers = {
       );
 
       if (existingLike) {
-        throw new Error("You already liked this post");
+        await PostModel.removeLike(postId, user.username);
+        return "Post unliked successfully";
+      } else {
+        const newLike = {
+          username: user.username,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        };
+
+        await PostModel.addNewLike(postId, newLike);
+        return "Post liked successfully";
       }
-
-      const newLike = {
-        username: user.username,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
-
-      await PostModel.addNewLike(postId, newLike);
-      return "Post liked successfully";
-    },
-    unlikePost: async (_, { postId }, { auth }) => {
-      const user = await auth();
-      const post = await PostModel.getPostById(postId);
-      if (!post) {
-        throw new Error("Post not found");
-      }
-
-      const existingLike = await PostModel.findExistingLike(
-        postId,
-        user.username,
-      );
-
-      if (!existingLike) {
-        throw new Error("You have not liked this post");
-      }
-
-      await PostModel.removeLike(postId, user.username);
-      return "Post unliked successfully";
     },
   },
 };
