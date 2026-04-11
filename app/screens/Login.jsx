@@ -11,15 +11,13 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function Login() {
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={{ flex: 1 }}>
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "padding"}
         // style={styles.container}
         style={{ flex: 1 }}
       >
-        <View
-          style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
-        >
+        <View style={styles.container}>
           <View
             style={{
               // backgroundColor: "lightblue",
@@ -81,7 +79,8 @@ export default function Login() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    // justifyContent: "center",
+    alignItems: "center",
+    justifyContent: "center",
   },
   logo: {
     fontSize: 24,

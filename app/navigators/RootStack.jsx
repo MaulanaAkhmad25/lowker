@@ -14,7 +14,14 @@ export default function RootStack() {
           headerShown: false,
         }}
       />
-      <Stack.Screen name="Register" component={Register} />
+      <Stack.Screen
+        name="Register"
+        component={Register}
+        options={{
+          title: "",
+          headerShown: false,
+        }}
+      />
     </Stack.Navigator>
   );
 }
