@@ -1,23 +1,26 @@
 import { View, Text, StyleSheet, Image, Pressable } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { useNavigation } from "@react-navigation/native";
 
 export default function Home() {
+  const navigation = useNavigation();
   return (
     <SafeAreaView style={{ flex: 1 }} edges={["top"]}>
-      //{" "}
       <View style={{ flex: 1 }}>
         <View style={style.searchBarContainer}>
-          {/* <Text>Profile</Text> */}
           <Image
             source={{
               uri: "https://cdn.pixabay.com/photo/2014/04/03/10/32/businessman-310819_1280.png",
             }}
             style={style.profilePicture}
           />
-          <Pressable style={style.inputSearch} onPress={() => alert("halo")}>
+          <Pressable
+            style={style.inputSearch}
+            onPress={() => navigation.navigate("SearchUser")}
+          >
             <Ionicons name="search" size={20} color="black" />
-            <Text style={{ marginLeft: 10, color: "gray" }}>Search</Text>
+            <Text style={{ marginLeft: 8, color: "gray" }}>Search</Text>
           </Pressable>
         </View>
         <View style={style.postContainer}>
