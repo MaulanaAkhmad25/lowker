@@ -28,6 +28,7 @@ export default function SearchUser() {
             />
           </View>
           <View style={styles.searchResultContainer}>
+            <Text style={{ padding: 10, color: "gray" }}>Search Result</Text>
             <View
               style={{
                 flexDirection: "row",
@@ -40,7 +41,13 @@ export default function SearchUser() {
                 source={{
                   uri: "https://plus.unsplash.com/premium_vector-1727953894835-e3945c47a7c0?q=80&w=880&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
                 }}
-                style={{ width: 50, height: 50, borderRadius: 100 }}
+                style={{
+                  width: 50,
+                  height: 50,
+                  borderRadius: 100,
+                  borderWidth: 1,
+                  borderColor: "gray",
+                }}
               />
               <Text style={{ fontSize: 16, fontWeight: "bold" }}>
                 Nama User
@@ -58,7 +65,13 @@ export default function SearchUser() {
                 source={{
                   uri: "https://plus.unsplash.com/premium_vector-1727956884969-54163b86407e?q=80&w=880&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
                 }}
-                style={{ width: 50, height: 50, borderRadius: 100 }}
+                style={{
+                  width: 50,
+                  height: 50,
+                  borderRadius: 100,
+                  borderWidth: 1,
+                  borderColor: "gray",
+                }}
               />
               <Text style={{ fontSize: 16, fontWeight: "bold" }}>
                 Nama User
