@@ -1,3 +1,4 @@
+import { Link } from "@react-navigation/native";
 import {
   View,
   Text,
@@ -28,13 +29,13 @@ export default function Register() {
             <Text style={styles.title}>Join Lowker</Text>
             <View style={{ flexDirection: "row", gap: 5, marginBottom: 40 }}>
               <Text>or</Text>
-              <Pressable onPress={() => alert("Halo")}>
+              <Link screen="Login">
                 <Text
                   style={{ fontSize: 14, color: "#0A66C2", fontWeight: "bold" }}
                 >
                   Sign In
                 </Text>
-              </Pressable>
+              </Link>
             </View>
             <Text style={styles.inputLabel}>Name</Text>
             <TextInput placeholder="Enter your name" style={styles.input} />

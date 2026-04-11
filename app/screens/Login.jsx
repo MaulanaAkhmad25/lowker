@@ -1,3 +1,4 @@
+import { Link } from "@react-navigation/native";
 import {
   View,
   Text,
@@ -61,13 +62,13 @@ export default function Login() {
               }}
             >
               <Text style={{ fontSize: 14 }}>Don't have an account? </Text>
-              <Pressable onPress={() => alert("Go to Register")}>
+              <Link screen="Register">
                 <Text
                   style={{ fontSize: 14, color: "#0A66C2", fontWeight: "bold" }}
                 >
                   Register
                 </Text>
-              </Pressable>
+              </Link>
             </View>
           </View>
         </View>
