@@ -6,7 +6,14 @@ const Stack = createNativeStackNavigator();
 export default function RootStack() {
   return (
     <Stack.Navigator>
-      <Stack.Screen name="Login" component={Login} />
+      <Stack.Screen
+        name="Login"
+        component={Login}
+        options={{
+          title: "",
+          headerShown: false,
+        }}
+      />
       <Stack.Screen name="Register" component={Register} />
     </Stack.Navigator>
   );
