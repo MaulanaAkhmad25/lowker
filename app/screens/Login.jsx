@@ -1,4 +1,4 @@
-import { Link } from "@react-navigation/native";
+import { Link, useNavigation } from "@react-navigation/native";
 import {
   View,
   Text,
@@ -11,6 +11,12 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function Login() {
+  const navigation = useNavigation();
+
+  const handleLogin = () => {
+    navigation.navigate("Home");
+  };
+
   return (
     <SafeAreaView style={{ flex: 1 }}>
       <KeyboardAvoidingView
@@ -48,7 +54,7 @@ export default function Login() {
               </View>
             </View>
 
-            <Pressable style={styles.button} onPress={() => alert("Halo")}>
+            <Pressable style={styles.button} onPress={handleLogin}>
               <Text style={{ color: "white", fontWeight: "bold" }}>
                 Sign In
               </Text>
