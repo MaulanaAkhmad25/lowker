@@ -5,83 +5,38 @@ import {
   Image,
   Pressable,
   FlatList,
+  ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useNavigation } from "@react-navigation/native";
 import PostCard from "../components/PostCard";
+import { gql } from "@apollo/client";
+import { useQuery } from "@apollo/client/react";
 
-const posts = [
-  {
-    _id: "69d7581b033125864bb038a9",
-    author: {
-      _id: "69d59a5216e5d14ea1c969d2",
-      name: "Indivara Group",
-      username: "indivaragroup",
-    },
-    content:
-      '"The light shines in the darkness, and the darkness has not overcome it." lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.',
-    imgUrl:
-      "https://media.licdn.com/dms/image/v2/D5622AQEbmZ_fgTsFCQ/feedshare-shrink_800/B56Z1bNraCJgAc-/0/1775351805796?e=1777507200&v=beta&t=TpZifiIJDHDXhEvkLQkUZm0kQTky37Aicq3NHfbXOi0",
-    tags: ["#Easter2026", "#Hope", "#Renewal"],
-    likeNumbers: 8,
-    commentNumbers: 2,
-    createdAt: "2026-04-06T07:41:15.955Z",
-    updatedAt: "2026-04-06T07:41:15.955Z",
-  },
-  {
-    _id: "69d708076ceba1413334c29a",
-    author: {
-      _id: "69d5ef1dd8bfef6832b31b89",
-      name: "Google Developers",
-      username: "googledevs",
-    },
-    content:
-      "We are excited to announce the latest updates to our AI tools. Building the future, one line of code at a time. lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. amit dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.",
-    imgUrl:
-      "https://media.licdn.com/dms/image/v2/D5622AQHXWBqHr-j1BQ/feedshare-shrink_1280/B56Z1NM2ZbKsAM-/0/1775116707729?e=1777507200&v=beta&t=8oXM3jYfcQRfiXCiq0W_yflk7QEouKYFVnTb9qfV6Bc",
-    tags: ["#AI", "#TechInnovation"],
-    likeNumbers: 124,
-    commentNumbers: 15,
-    createdAt: "2026-04-10T10:30:00.000Z",
-    updatedAt: "2026-04-10T10:30:00.000Z",
-  },
-  {
-    _id: "69d7581b033125864bb038b1",
-    author: {
-      _id: "69d59a5216e5d14ea1c969d5",
-      name: "Hacktiv8 Indonesia",
-      username: "hacktiv8",
-    },
-    content:
-      "Congratulations to our latest batch of graduates! Your journey in tech has just begun. Keep learning, keep growing.",
-    imgUrl: "",
-    tags: ["#Graduation", "#Coding"],
-    likeNumbers: 56,
-    commentNumbers: 8,
-    createdAt: "2026-04-05T08:00:00.000Z",
-    updatedAt: "2026-04-05T08:00:00.000Z",
-  },
-  {
-    _id: "69d708076ceba1413334c29b",
-    author: {
-      _id: "69d5ef1dd8bfef6832b31b90",
-      name: "Tech in Asia",
-      username: "techinasia",
-    },
-    content:
-      "Southeast Asia's startup ecosystem is booming. Here are the top trends shaping the region's tech landscape in 2026.",
-    imgUrl: "",
-    tags: ["#Startup", "#SEA"],
-    likeNumbers: 42,
-    commentNumbers: 5,
-    createdAt: "2026-04-09T14:00:00.000Z",
-    updatedAt: "2026-04-09T14:00:00.000Z",
-  },
-];
+const GET_POSTS = gql`
+  query Posts {
+    posts {
+      _id
+      author {
+        _id
+        name
+        username
+      }
+      content
+      imgUrl
+      tags
+      likeNumbers
+      commentNumbers
+      createdAt
+      updatedAt
+    }
+  }
+`;
 
 export default function Home() {
   const navigation = useNavigation();
+  const { loading, error, data } = useQuery(GET_POSTS);
   return (
     <SafeAreaView
       style={{ flex: 1, backgroundColor: "#f0f0f0" }}
@@ -103,12 +58,22 @@ export default function Home() {
             <Text style={{ marginLeft: 8, color: "gray" }}>Search</Text>
           </Pressable>
         </View>
-        <FlatList
-          data={posts}
-          keyExtractor={(item) => item._id}
-          renderItem={({ item }) => <PostCard post={item} />}
-          contentContainerStyle={{ paddingBottom: 20 }}
-        />
+        {loading ? (
+          <View style={style.centered}>
+            <ActivityIndicator size="large" color="#0a66c2" />
+          </View>
+        ) : error ? (
+          <View style={style.centered}>
+            <Text style={{ color: "red" }}>Error: {error.message}</Text>
+          </View>
+        ) : (
+          <FlatList
+            data={data?.posts || []}
+            keyExtractor={(item) => item._id}
+            renderItem={({ item }) => <PostCard post={item} />}
+            contentContainerStyle={{ paddingBottom: 20 }}
+          />
+        )}
       </View>
     </SafeAreaView>
   );
@@ -139,5 +104,10 @@ const style = StyleSheet.create({
     borderRadius: 100,
     borderWidth: 1,
     borderColor: "gray",
+  },
+  centered: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });
