@@ -1,4 +1,7 @@
+import { gql } from "@apollo/client";
+import { useMutation } from "@apollo/client/react";
 import { Link, useNavigation } from "@react-navigation/native";
+import { useContext, useState } from "react";
 import {
   View,
   Text,
@@ -7,27 +10,70 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { AuthContext } from "../contexts/AuthContext";
+import { setItem } from "expo-secure-store";
+
+const LOGIN = gql`
+  mutation Login($username: String, $password: String) {
+    login(username: $username, password: $password) {
+      message
+      token
+    }
+  }
+`;
 
 export default function Login() {
   const navigation = useNavigation();
+  const [login, { loading }] = useMutation(LOGIN);
+  const { setIsSignedIn } = useContext(AuthContext);
 
-  const handleLogin = () => {
-    navigation.navigate("Home");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
+
+  const handleLogin = async () => {
+    setErrorMessage("");
+
+    if (!username || !password) {
+      setErrorMessage("Username and password are required");
+      return;
+    }
+
+    try {
+      const { data } = await login({
+        variables: { username, password },
+      });
+
+      const token = data?.login?.token;
+      if (!token) {
+        setErrorMessage("Login failed, please try again");
+        return;
+      }
+
+      console.log("Login success, token:", token);
+      setIsSignedIn(true);
+      setItem("token", token);
+    } catch (error) {
+      const message =
+        error?.graphQLErrors?.[0]?.message ||
+        error?.message ||
+        "Something went wrong";
+      setErrorMessage(message);
+    }
   };
 
   return (
     <SafeAreaView style={{ flex: 1 }}>
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "padding"}
-        // style={styles.container}
         style={{ flex: 1 }}
       >
         <View style={styles.container}>
           <View
             style={{
-              // backgroundColor: "lightblue",
               width: "100%",
               paddingHorizontal: 20,
             }}
@@ -40,24 +86,45 @@ export default function Login() {
 
             <View style={{ marginTop: 30, gap: 15 }}>
               <View style={styles.input}>
-                {/* <Text style={styles.label}>Username</Text> */}
-                <TextInput placeholder="Username" style={{ fontSize: 14 }} />
+                <TextInput
+                  placeholder="Username"
+                  style={{ fontSize: 14 }}
+                  value={username}
+                  onChangeText={setUsername}
+                  autoCapitalize="none"
+                />
               </View>
 
               <View style={styles.input}>
-                {/* <Text style={styles.label}>Password</Text> */}
                 <TextInput
                   placeholder="Password"
                   secureTextEntry
                   style={{ fontSize: 14 }}
+                  value={password}
+                  onChangeText={setPassword}
+                  autoCapitalize="none"
                 />
               </View>
             </View>
 
-            <Pressable style={styles.button} onPress={handleLogin}>
-              <Text style={{ color: "white", fontWeight: "bold" }}>
-                Sign In
-              </Text>
+            {errorMessage ? (
+              <View style={styles.errorBox}>
+                <Text style={styles.errorText}>{errorMessage}</Text>
+              </View>
+            ) : null}
+
+            <Pressable
+              style={[styles.button, loading && { opacity: 0.6 }]}
+              onPress={handleLogin}
+              disabled={loading}
+            >
+              {loading ? (
+                <ActivityIndicator color="white" />
+              ) : (
+                <Text style={{ color: "white", fontWeight: "bold" }}>
+                  Sign In
+                </Text>
+              )}
             </Pressable>
 
             <View
@@ -123,5 +190,18 @@ const styles = StyleSheet.create({
     borderRadius: 100,
     alignItems: "center",
     marginTop: 20,
+  },
+  errorBox: {
+    marginTop: 15,
+    padding: 10,
+    borderRadius: 8,
+    backgroundColor: "#FDECEA",
+    borderWidth: 1,
+    borderColor: "#F5B5B0",
+  },
+  errorText: {
+    color: "#B00020",
+    fontSize: 13,
+    textAlign: "center",
   },
 });
