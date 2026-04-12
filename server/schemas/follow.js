@@ -22,11 +22,6 @@ const typeDefs = `#graphql
 `;
 
 const resolvers = {
-  Query: {
-    follows: () => {
-      return [];
-    },
-  },
   Mutation: {
     followUser: async (_, { followingId }, { auth }) => {
       const user = await auth();
