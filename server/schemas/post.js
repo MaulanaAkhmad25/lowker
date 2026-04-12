@@ -72,7 +72,8 @@ const typeDefs = `#graphql
 
 const resolvers = {
   Query: {
-    posts: async () => {
+    posts: async (_, _, { auth }) => {
+      await auth();
       const cachedPosts = await redis.get("posts:all");
       if (cachedPosts) {
         return JSON.parse(cachedPosts);
@@ -83,7 +84,8 @@ const resolvers = {
       await redis.set("posts:all", JSON.stringify(posts));
       return posts;
     },
-    getPostById: async (_, { id }) => {
+    getPostById: async (_, { id }, { auth }) => {
+      await auth();
       const result = await PostModel.getPostById(id);
       return result;
     },

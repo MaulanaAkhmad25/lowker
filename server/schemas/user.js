@@ -39,10 +39,12 @@ const typeDefs = `#graphql
 
 const resolvers = {
   Query: {
-    searchUser: async (_, { name }) => {
+    searchUser: async (_, { name }, { auth }) => {
+      await auth();
       return await UserModel.findUser(name);
     },
-    getUserById: async (_, { id }) => {
+    getUserById: async (_, { id }, { auth }) => {
+      await auth();
       return await UserModel.getUserById(id);
     },
   },
