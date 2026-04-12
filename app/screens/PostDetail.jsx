@@ -11,10 +11,25 @@ import {
   Modal,
   KeyboardAvoidingView,
   Platform,
+  ActivityIndicator,
+  Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute } from "@react-navigation/native";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { getItem } from "expo-secure-store";
+import { gql } from "@apollo/client";
+import { useMutation, useQuery } from "@apollo/client/react";
+
+function decodeJwt(token) {
+  try {
+    const payload = token.split(".")[1];
+    const base64 = payload.replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(base64));
+  } catch {
+    return null;
+  }
+}
 
 const screenWidth = Dimensions.get("window").width;
 
@@ -38,68 +53,51 @@ function getTimeAgo(timestamp) {
   return `${diffYear}yr`;
 }
 
-const dummyPost = {
-  _id: "69d7581b033125864bb038a9",
-  author: {
-    _id: "69d59a5216e5d14ea1c969d2",
-    name: "Budi Santoso",
-    username: "budisantoso",
-  },
-  content: "Kerja Kerja Kerja!",
-  imgUrl: "https://picsum.photos/200/300",
-  tags: ["#KerjaTerus"],
-  likes: [
-    {
-      username: "budisantoso",
-      createdAt: "1775961383341",
-      updatedAt: "1775961383341",
-    },
-    {
-      username: "aditya",
-      createdAt: "1775961383341",
-      updatedAt: "1775961383341",
-    },
-    {
-      username: "maulanaakhmad",
-      createdAt: "1775961383341",
-      updatedAt: "1775961383341",
-    },
-  ],
-  comments: [
-    {
-      name: "Rahman Manurung",
-      content: "Kerja lembur bagai kuda",
-      createdAt: "1775724413523",
-      updatedAt: "1775724413523",
-    },
-    {
-      name: "Rahman Manurung",
-      content: "Kerja lembur bagai kuda",
-      createdAt: "1775724440055",
-      updatedAt: "1775724440055",
-    },
-    {
-      name: "Rahman Manurung",
-      content: "Kerja lembur bagai kuda",
-      createdAt: "1775724517337",
-      updatedAt: "1775724517337",
-    },
-    {
-      name: "Rahman Manurung",
-      content: "Kuda lembur bagai kerja",
-      createdAt: "1775724597645",
-      updatedAt: "1775724597645",
-    },
-    {
-      name: "Budi Santoso",
-      content: "Ini postingan saya",
-      createdAt: "1775767351151",
-      updatedAt: "1775767351151",
-    },
-  ],
-  createdAt: "1775720475955",
-  updatedAt: "1775720475955",
-};
+const GET_POST_BY_ID = gql`
+  query GetPostById($getPostByIdId: ID!) {
+    getPostById(id: $getPostByIdId) {
+      _id
+      author {
+        _id
+        name
+        username
+      }
+      content
+      imgUrl
+      tags
+      likes {
+        username
+        createdAt
+        updatedAt
+      }
+      comments {
+        name
+        content
+        createdAt
+        updatedAt
+      }
+      createdAt
+      updatedAt
+    }
+  }
+`;
+
+const LIKE_POST = gql`
+  mutation LikePost($postId: ID!) {
+    likePost(postId: $postId)
+  }
+`;
+
+const COMMENT_POST = gql`
+  mutation CommentPost($postId: ID!, $content: String) {
+    commentPost(postId: $postId, content: $content) {
+      name
+      content
+      createdAt
+      updatedAt
+    }
+  }
+`;
 
 function CommentItem({ comment }) {
   return (
@@ -112,9 +110,7 @@ function CommentItem({ comment }) {
           <Text style={styles.commentName}>{comment.name}</Text>
           <Text style={styles.commentContent}>{comment.content}</Text>
         </View>
-        <Text style={styles.commentTime}>
-          {getTimeAgo(comment.createdAt)}
-        </Text>
+        <Text style={styles.commentTime}>{getTimeAgo(comment.createdAt)}</Text>
       </View>
     </View>
   );
@@ -122,21 +118,94 @@ function CommentItem({ comment }) {
 
 export default function PostDetail() {
   const navigation = useNavigation();
-  // const route = useRoute();
-  const post = dummyPost;
+  const route = useRoute();
+  const postId = route.params?.post?._id;
+
+  const { loading, error, data } = useQuery(GET_POST_BY_ID, {
+    variables: { getPostByIdId: postId },
+    skip: !postId,
+  });
+
+  const post = data?.getPostById;
+
+  const token = getItem("token");
+  const currentUser = token ? decodeJwt(token) : null;
+  const currentUsername = currentUser?.username;
+
+  const [likePost, { loading: likeLoading }] = useMutation(LIKE_POST, {
+    refetchQueries: ["GetPostById", "Posts"],
+  });
+  const [commentPost, { loading: commentLoading }] = useMutation(COMMENT_POST, {
+    refetchQueries: ["GetPostById", "Posts"],
+  });
 
   const [imageHeight, setImageHeight] = useState(screenWidth);
   const [showLikes, setShowLikes] = useState(false);
   const [commentText, setCommentText] = useState("");
 
+  const hasLiked = !!post?.likes?.some((l) => l.username === currentUsername);
+
+  const handleLike = async () => {
+    if (!postId || likeLoading) return;
+    try {
+      await likePost({ variables: { postId } });
+    } catch (err) {
+      const message =
+        err?.graphQLErrors?.[0]?.message ||
+        err?.message ||
+        "Failed to like post";
+      Alert.alert("Like failed", message);
+    }
+  };
+
+  const handleComment = async () => {
+    if (!postId || commentLoading) return;
+    const content = commentText.trim();
+    if (!content) return;
+    try {
+      await commentPost({ variables: { postId, content } });
+      setCommentText("");
+    } catch (err) {
+      const message =
+        err?.graphQLErrors?.[0]?.message ||
+        err?.message ||
+        "Failed to post comment";
+      Alert.alert("Comment failed", message);
+    }
+  };
+
   useEffect(() => {
-    if (post.imgUrl) {
+    if (post?.imgUrl) {
       Image.getSize(post.imgUrl, (width, height) => {
         const ratio = screenWidth / width;
         setImageHeight(height * ratio);
       });
     }
-  }, [post.imgUrl]);
+  }, [post?.imgUrl]);
+
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.centered}>
+        <ActivityIndicator size="large" color="#0a66c2" />
+      </SafeAreaView>
+    );
+  }
+
+  if (error) {
+    return (
+      <SafeAreaView style={styles.centered}>
+        <Text style={{ color: "red" }}>Error: {error.message}</Text>
+      </SafeAreaView>
+    );
+  }
+
+  if (!post) {
+    return (
+      <SafeAreaView style={styles.centered}>
+        <Text>Post not found</Text>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: "white" }}>
@@ -164,15 +233,12 @@ export default function PostDetail() {
           renderItem={({ item }) => <CommentItem comment={item} />}
           ListHeaderComponent={
             <>
-              {/* Content */}
               <Text style={styles.content}>{post.content}</Text>
 
-              {/* Tags */}
               {post.tags && post.tags.length > 0 && (
                 <Text style={styles.tags}>{post.tags.join(" ")}</Text>
               )}
 
-              {/* Image */}
               {post.imgUrl && (
                 <Image
                   source={{ uri: post.imgUrl }}
@@ -181,10 +247,8 @@ export default function PostDetail() {
                 />
               )}
 
-              {/* Time */}
               <Text style={styles.time}>{getTimeAgo(post.createdAt)}</Text>
 
-              {/* Stats */}
               <View style={styles.statsRow}>
                 <Pressable
                   style={styles.likesCount}
@@ -200,35 +264,39 @@ export default function PostDetail() {
 
               <View style={styles.divider} />
 
-              {/* Action Buttons */}
               <View style={styles.actionsRow}>
-                <Pressable style={styles.actionButton}>
+                <Pressable
+                  style={styles.actionButton}
+                  onPress={handleLike}
+                  disabled={likeLoading}
+                >
                   <Ionicons
-                    name="thumbs-up-outline"
+                    name={hasLiked ? "thumbs-up" : "thumbs-up-outline"}
                     size={20}
-                    color="#666"
+                    color={hasLiked ? "#0a66c2" : "#666"}
                   />
-                  <Text style={styles.actionText}>Like</Text>
+                  <Text
+                    style={[
+                      styles.actionText,
+                      hasLiked && { color: "#0a66c2" },
+                    ]}
+                  >
+                    {hasLiked ? "Liked" : "Like"}
+                  </Text>
                 </Pressable>
                 <Pressable style={styles.actionButton}>
-                  <Ionicons
-                    name="chatbubble-outline"
-                    size={20}
-                    color="#666"
-                  />
+                  <Ionicons name="chatbubble-outline" size={20} color="#666" />
                   <Text style={styles.actionText}>Comment</Text>
                 </Pressable>
               </View>
 
               <View style={styles.divider} />
 
-              {/* Comments Header */}
               <Text style={styles.commentsHeader}>Comments</Text>
             </>
           }
         />
 
-        {/* Comment Input */}
         <View style={styles.commentInputRow}>
           <TextInput
             style={styles.commentInput}
@@ -236,13 +304,27 @@ export default function PostDetail() {
             placeholderTextColor="gray"
             value={commentText}
             onChangeText={setCommentText}
+            editable={!commentLoading}
+            onSubmitEditing={handleComment}
+            returnKeyType="send"
           />
-          <Pressable style={styles.sendButton}>
-            <Ionicons name="send" size={20} color="#0a66c2" />
+          <Pressable
+            style={styles.sendButton}
+            onPress={handleComment}
+            disabled={commentLoading || !commentText.trim()}
+          >
+            {commentLoading ? (
+              <ActivityIndicator size="small" color="#0a66c2" />
+            ) : (
+              <Ionicons
+                name="send"
+                size={20}
+                color={commentText.trim() ? "#0a66c2" : "gray"}
+              />
+            )}
           </Pressable>
         </View>
 
-        {/* Likes Modal */}
         <Modal visible={showLikes} animationType="slide" transparent>
           <View style={styles.modalOverlay}>
             <View style={styles.modalContent}>
@@ -457,5 +539,11 @@ const styles = StyleSheet.create({
   likeUsername: {
     fontSize: 14,
     fontWeight: "500",
+  },
+  centered: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "white",
   },
 });
