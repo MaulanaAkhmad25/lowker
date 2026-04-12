@@ -1,38 +1,50 @@
-import { useState } from "react";
-import { View, Text, Image, StyleSheet, FlatList, Pressable } from "react-native";
+import { useContext, useState } from "react";
+import {
+  View,
+  Text,
+  Image,
+  StyleSheet,
+  FlatList,
+  Pressable,
+  ActivityIndicator,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { deleteItemAsync, getItem } from "expo-secure-store";
+import { gql } from "@apollo/client";
+import { useApolloClient, useQuery } from "@apollo/client/react";
+import { AuthContext } from "../contexts/AuthContext";
 
-const userData = {
-  _id: "69d6f2f516b4e360e73d9226",
-  name: "Maulana Akhmad",
-  username: "maulanaakhmad",
-  email: "maulana@mail.com",
-  followingUsers: [
-    {
-      _id: "69d59a5216e5d14ea1c969d2",
-      name: "Budi Santoso",
-      username: "budisantoso",
-    },
-    {
-      _id: "69d5e025ed3774462762a4fb",
-      name: "Aditya Rahman",
-      username: "aditya",
-    },
-    {
-      _id: "69d5ef1dd8bfef6832b31b89",
-      name: "Rahman Manurung",
-      username: "rahman",
-    },
-  ],
-  followerUsers: [
-    {
-      _id: "69d5ef1dd8bfef6832b31b89",
-      name: "Rahman Manurung",
-      username: "rahman",
-    },
-  ],
-};
+const GET_USER_BY_ID = gql`
+  query GetUserById($id: ID!) {
+    getUserById(id: $id) {
+      _id
+      name
+      username
+      email
+      followingUsers {
+        _id
+        name
+        username
+      }
+      followerUsers {
+        _id
+        name
+        username
+      }
+    }
+  }
+`;
+
+function decodeJwt(token) {
+  try {
+    const payload = token.split(".")[1];
+    const base64 = payload.replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(base64));
+  } catch {
+    return null;
+  }
+}
 
 function UserItem({ user }) {
   return (
@@ -50,6 +62,57 @@ function UserItem({ user }) {
 
 export default function UserProfile() {
   const [activeTab, setActiveTab] = useState("following");
+  const { setIsSignedIn } = useContext(AuthContext);
+  const apolloClient = useApolloClient();
+
+  const token = getItem("token");
+  const currentUser = token ? decodeJwt(token) : null;
+  const currentUserId = currentUser?.id;
+
+  const handleLogout = async () => {
+    try {
+      await deleteItemAsync("token");
+    } catch {
+      // ignore
+    }
+    await apolloClient.clearStore();
+    setIsSignedIn(false);
+  };
+
+  const { data, loading, error } = useQuery(GET_USER_BY_ID, {
+    variables: { id: currentUserId },
+    skip: !currentUserId,
+    fetchPolicy: "cache-and-network",
+  });
+
+  if (loading && !data) {
+    return (
+      <SafeAreaView style={styles.centered}>
+        <ActivityIndicator size="large" color="#0a66c2" />
+      </SafeAreaView>
+    );
+  }
+
+  if (error) {
+    return (
+      <SafeAreaView style={styles.centered}>
+        <Text style={{ color: "red" }}>Error: {error.message}</Text>
+      </SafeAreaView>
+    );
+  }
+
+  const userData = data?.getUserById;
+  if (!userData) {
+    return (
+      <SafeAreaView style={styles.centered}>
+        <Text style={{ color: "gray" }}>User not found</Text>
+      </SafeAreaView>
+    );
+  }
+
+  const followingUsers = userData.followingUsers || [];
+  const followerUsers = userData.followerUsers || [];
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: "white" }}>
       <FlatList
@@ -78,9 +141,12 @@ export default function UserProfile() {
               <Text style={styles.name}>{userData.name}</Text>
               <Text style={styles.username}>@{userData.username}</Text>
               <Text style={styles.email}>{userData.email}</Text>
+              <Pressable style={styles.logoutButton} onPress={handleLogout}>
+                <Ionicons name="log-out-outline" size={18} color="#B00020" />
+                <Text style={styles.logoutText}>Logout</Text>
+              </Pressable>
             </View>
 
-            {/* Stats */}
             {/* Tabs */}
             <View style={styles.tabsRow}>
               <Pressable
@@ -96,7 +162,7 @@ export default function UserProfile() {
                     activeTab === "following" && styles.activeTabText,
                   ]}
                 >
-                  {userData.followingUsers.length}
+                  {followingUsers.length}
                 </Text>
                 <Text
                   style={[
@@ -120,7 +186,7 @@ export default function UserProfile() {
                     activeTab === "followers" && styles.activeTabText,
                   ]}
                 >
-                  {userData.followerUsers.length}
+                  {followerUsers.length}
                 </Text>
                 <Text
                   style={[
@@ -134,18 +200,18 @@ export default function UserProfile() {
             </View>
 
             <View style={styles.divider} />
-
-            {/* User List */}
-            {(activeTab === "following"
-              ? userData.followingUsers
-              : userData.followerUsers
-            ).map((user) => (
-              <UserItem key={user._id} user={user} />
-            ))}
           </>
         }
-        data={[]}
-        renderItem={null}
+        data={activeTab === "following" ? followingUsers : followerUsers}
+        keyExtractor={(item) => item._id}
+        renderItem={({ item }) => <UserItem user={item} />}
+        ListEmptyComponent={
+          <Text style={{ padding: 16, color: "gray", textAlign: "center" }}>
+            {activeTab === "following"
+              ? "Belum mengikuti siapapun"
+              : "Belum ada follower"}
+          </Text>
+        }
       />
     </SafeAreaView>
   );
@@ -236,5 +302,27 @@ const styles = StyleSheet.create({
   userItemUsername: {
     fontSize: 12,
     color: "gray",
+  },
+  centered: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "white",
+  },
+  logoutButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: "#B00020",
+    borderRadius: 20,
+  },
+  logoutText: {
+    color: "#B00020",
+    fontWeight: "bold",
+    fontSize: 14,
   },
 });
