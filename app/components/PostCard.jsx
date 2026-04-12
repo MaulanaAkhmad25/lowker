@@ -7,6 +7,7 @@ import {
   Pressable,
   Dimensions,
   Alert,
+  ActivityIndicator,
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useNavigation } from "@react-navigation/native";
@@ -20,6 +21,12 @@ const FOLLOW_USER = gql`
       followerId
       followingId
     }
+  }
+`;
+
+const LIKE_POST = gql`
+  mutation LikePost($postId: ID!) {
+    likePost(postId: $postId)
   }
 `;
 
@@ -52,6 +59,26 @@ export default function PostCard({
   const [imageHeight, setImageHeight] = useState(screenWidth);
   const [following, setFollowing] = useState(isFollowing);
   const [followUser, { loading: followLoading }] = useMutation(FOLLOW_USER);
+  const [liked, setLiked] = useState(false);
+  const [likePost, { loading: likeLoading }] = useMutation(LIKE_POST, {
+    refetchQueries: ["Posts"],
+    awaitRefetchQueries: true,
+  });
+
+  const handleLike = async () => {
+    if (likeLoading) return;
+    setLiked((prev) => !prev);
+    try {
+      await likePost({ variables: { postId: post._id } });
+    } catch (error) {
+      setLiked((prev) => !prev);
+      const message =
+        error?.graphQLErrors?.[0]?.message ||
+        error?.message ||
+        "Failed to like post";
+      Alert.alert("Like failed", message);
+    }
+  };
 
   useEffect(() => {
     setFollowing(isFollowing);
@@ -157,9 +184,25 @@ export default function PostCard({
 
       {/* Action Buttons */}
       <View style={style.actionsRow}>
-        <Pressable style={style.actionButton}>
-          <Ionicons name="thumbs-up-outline" size={20} color="#666" />
-          <Text style={style.actionText}>Like</Text>
+        <Pressable
+          style={style.actionButton}
+          onPress={handleLike}
+          disabled={likeLoading}
+        >
+          {likeLoading ? (
+            <ActivityIndicator size="small" color="#0a66c2" />
+          ) : (
+            <Ionicons
+              name={liked ? "thumbs-up" : "thumbs-up-outline"}
+              size={20}
+              color={liked ? "#0a66c2" : "#666"}
+            />
+          )}
+          <Text
+            style={[style.actionText, liked && { color: "#0a66c2" }]}
+          >
+            {liked ? "Liked" : "Like"}
+          </Text>
         </Pressable>
         <Pressable
           style={style.actionButton}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useNavigation } from "@react-navigation/native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { getItem } from "expo-secure-store";
 import PostCard from "../components/PostCard";
 import { gql } from "@apollo/client";
@@ -59,16 +59,25 @@ function decodeJwt(token) {
 
 export default function Home() {
   const navigation = useNavigation();
-  const { loading, error, data } = useQuery(GET_POSTS);
+  const { loading, error, data, refetch } = useQuery(GET_POSTS, {
+    fetchPolicy: "cache-and-network",
+  });
 
   const token = getItem("token");
   const currentUser = token ? decodeJwt(token) : null;
   const currentUserId = currentUser?.id;
 
-  const { data: userData } = useQuery(GET_USER_BY_ID, {
+  const { data: userData, refetch: refetchUser } = useQuery(GET_USER_BY_ID, {
     variables: { id: currentUserId },
     skip: !currentUserId,
   });
+
+  useFocusEffect(
+    useCallback(() => {
+      refetch();
+      if (currentUserId) refetchUser();
+    }, [refetch, refetchUser, currentUserId]),
+  );
 
   const [followedIds, setFollowedIds] = useState(new Set());
 

@@ -131,6 +131,7 @@ const resolvers = {
       };
 
       const result = await PostModel.addNewComment(postId, newComment);
+      await redis.del("posts:all");
       return result;
     },
     likePost: async (_, { postId }, { auth }) => {
@@ -147,6 +148,7 @@ const resolvers = {
 
       if (existingLike) {
         await PostModel.removeLike(postId, user.username);
+        await redis.del("posts:all");
         return "Post unliked successfully";
       } else {
         const newLike = {
@@ -156,6 +158,7 @@ const resolvers = {
         };
 
         await PostModel.addNewLike(postId, newLike);
+        await redis.del("posts:all");
         return "Post liked successfully";
       }
     },
