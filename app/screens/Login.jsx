@@ -90,7 +90,7 @@ export default function Login() {
                   placeholder="Username"
                   style={{ fontSize: 14 }}
                   value={username}
-                  onChangeText={setUsername}
+                  onChangeText={(text) => setUsername(text.replace(/\s/g, ""))}
                   autoCapitalize="none"
                 />
               </View>
@@ -101,7 +101,7 @@ export default function Login() {
                   secureTextEntry
                   style={{ fontSize: 14 }}
                   value={password}
-                  onChangeText={setPassword}
+                  onChangeText={(text) => setPassword(text.replace(/\s/g, ""))}
                   autoCapitalize="none"
                 />
               </View>
