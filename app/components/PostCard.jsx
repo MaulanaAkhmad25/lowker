@@ -6,9 +6,22 @@ import {
   Image,
   Pressable,
   Dimensions,
+  Alert,
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useNavigation } from "@react-navigation/native";
+import { gql } from "@apollo/client";
+import { useMutation } from "@apollo/client/react";
+
+const FOLLOW_USER = gql`
+  mutation FollowUser($followingId: ID!) {
+    followUser(followingId: $followingId) {
+      _id
+      followerId
+      followingId
+    }
+  }
+`;
 
 const screenWidth = Dimensions.get("window").width;
 
@@ -28,10 +41,21 @@ function getTimeAgo(dateString) {
   return `${diffWeek}w`;
 }
 
-export default function PostCard({ post }) {
+export default function PostCard({
+  post,
+  isFollowing = false,
+  isSelf = false,
+  onFollowed,
+}) {
   const navigation = useNavigation();
   const [expanded, setExpanded] = useState(false);
   const [imageHeight, setImageHeight] = useState(screenWidth);
+  const [following, setFollowing] = useState(isFollowing);
+  const [followUser, { loading: followLoading }] = useMutation(FOLLOW_USER);
+
+  useEffect(() => {
+    setFollowing(isFollowing);
+  }, [isFollowing]);
 
   useEffect(() => {
     if (post.imgUrl) {
@@ -41,6 +65,21 @@ export default function PostCard({ post }) {
       });
     }
   }, [post.imgUrl]);
+
+  const handleFollow = async () => {
+    if (following || followLoading || isSelf) return;
+    try {
+      await followUser({ variables: { followingId: post.author._id } });
+      setFollowing(true);
+      onFollowed?.(post.author._id);
+    } catch (error) {
+      const message =
+        error?.graphQLErrors?.[0]?.message ||
+        error?.message ||
+        "Failed to follow user";
+      Alert.alert("Follow failed", message);
+    }
+  };
   return (
     <View style={style.card}>
       {/* Header */}
@@ -54,10 +93,22 @@ export default function PostCard({ post }) {
             {post.author.username} · {getTimeAgo(post.createdAt)}
           </Text>
         </View>
-        <Pressable style={style.followButton}>
-          <Ionicons name="add" size={18} color="#0a66c2" />
-          <Text style={style.followText}>Follow</Text>
-        </Pressable>
+        {!isSelf && (
+          <Pressable
+            style={[style.followButton, following && style.followButtonActive]}
+            onPress={handleFollow}
+            disabled={following || followLoading}
+          >
+            {!following && (
+              <Ionicons name="add" size={18} color="#0a66c2" />
+            )}
+            <Text
+              style={[style.followText, following && style.followTextActive]}
+            >
+              {following ? "Following" : "Follow"}
+            </Text>
+          </Pressable>
+        )}
       </View>
 
       {/* Content */}
@@ -158,10 +209,16 @@ const style = StyleSheet.create({
     alignItems: "center",
     gap: 4,
   },
+  followButtonActive: {
+    opacity: 0.6,
+  },
   followText: {
     color: "#0a66c2",
     fontWeight: "bold",
     fontSize: 14,
+  },
+  followTextActive: {
+    color: "gray",
   },
   contentText: {
     paddingHorizontal: 12,

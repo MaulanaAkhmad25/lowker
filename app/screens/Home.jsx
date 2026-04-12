@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -10,6 +11,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useNavigation } from "@react-navigation/native";
+import { getItem } from "expo-secure-store";
 import PostCard from "../components/PostCard";
 import { gql } from "@apollo/client";
 import { useQuery } from "@apollo/client/react";
@@ -34,9 +36,57 @@ const GET_POSTS = gql`
   }
 `;
 
+const GET_USER_BY_ID = gql`
+  query GetUserById($id: ID!) {
+    getUserById(id: $id) {
+      _id
+      followingUsers {
+        _id
+      }
+    }
+  }
+`;
+
+function decodeJwt(token) {
+  try {
+    const payload = token.split(".")[1];
+    const base64 = payload.replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(base64));
+  } catch {
+    return null;
+  }
+}
+
 export default function Home() {
   const navigation = useNavigation();
   const { loading, error, data } = useQuery(GET_POSTS);
+
+  const token = getItem("token");
+  const currentUser = token ? decodeJwt(token) : null;
+  const currentUserId = currentUser?.id;
+
+  const { data: userData } = useQuery(GET_USER_BY_ID, {
+    variables: { id: currentUserId },
+    skip: !currentUserId,
+  });
+
+  const [followedIds, setFollowedIds] = useState(new Set());
+
+  useEffect(() => {
+    const list = userData?.getUserById?.followingUsers;
+    if (list) {
+      setFollowedIds(new Set(list.map((u) => u._id)));
+    }
+  }, [userData]);
+
+  const handleFollowed = (followingId) => {
+    setFollowedIds((prev) => {
+      const next = new Set(prev);
+      next.add(followingId);
+      return next;
+    });
+  };
+
   return (
     <SafeAreaView
       style={{ flex: 1, backgroundColor: "#f0f0f0" }}
@@ -70,7 +120,14 @@ export default function Home() {
           <FlatList
             data={data?.posts || []}
             keyExtractor={(item) => item._id}
-            renderItem={({ item }) => <PostCard post={item} />}
+            renderItem={({ item }) => (
+              <PostCard
+                post={item}
+                isFollowing={followedIds.has(item.author._id)}
+                isSelf={item.author._id === currentUserId}
+                onFollowed={handleFollowed}
+              />
+            )}
             contentContainerStyle={{ paddingBottom: 20 }}
           />
         )}
