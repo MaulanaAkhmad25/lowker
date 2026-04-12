@@ -8,16 +8,54 @@ import {
   Pressable,
   Platform,
   ScrollView,
+  ActivityIndicator,
+  Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { gql } from "@apollo/client";
+import { useMutation } from "@apollo/client/react";
+
+const CREATE_POST = gql`
+  mutation CreatePost($content: String, $tags: [String], $imgUrl: String) {
+    createPost(content: $content, tags: $tags, imgUrl: $imgUrl) {
+      _id
+      authorId
+      content
+      imgUrl
+      likes {
+        username
+      }
+      tags
+      createdAt
+      updatedAt
+      comments {
+        name
+        content
+        createdAt
+        updatedAt
+      }
+    }
+  }
+`;
+
+const GET_POSTS = gql`
+  query Posts {
+    posts {
+      _id
+    }
+  }
+`;
 
 export default function AddPost() {
   const navigation = useNavigation();
   const [content, setContent] = useState("");
   const [tags, setTags] = useState("");
   const [imgUrl, setImgUrl] = useState("");
+  const [createPost, { loading }] = useMutation(CREATE_POST, {
+    refetchQueries: [{ query: GET_POSTS }],
+  });
 
   const handleTagsChange = (text) => {
     const words = text.split(" ");
@@ -28,6 +66,34 @@ export default function AddPost() {
       })
       .join(" ");
     setTags(formatted);
+  };
+
+  const handleSubmit = async () => {
+    if (loading) return;
+    if (!content.trim()) {
+      Alert.alert("Content required", "Post content cannot be empty");
+      return;
+    }
+    const tagsArray = tags
+      .split(" ")
+      .map((t) => t.trim())
+      .filter((t) => t.length > 0);
+    try {
+      await createPost({
+        variables: {
+          content: content.trim(),
+          tags: tagsArray,
+          imgUrl: imgUrl.trim() || null,
+        },
+      });
+      navigation.goBack();
+    } catch (error) {
+      const message =
+        error?.graphQLErrors?.[0]?.message ||
+        error?.message ||
+        "Failed to create post";
+      Alert.alert("Post failed", message);
+    }
   };
 
   return (
@@ -42,8 +108,16 @@ export default function AddPost() {
             <Ionicons name="close" size={28} color="black" />
           </Pressable>
           <View style={styles.headerRight}>
-            <Pressable style={styles.postButton}>
-              <Text style={styles.postButtonText}>Post</Text>
+            <Pressable
+              style={[styles.postButton, loading && { opacity: 0.6 }]}
+              onPress={handleSubmit}
+              disabled={loading}
+            >
+              {loading ? (
+                <ActivityIndicator size="small" color="white" />
+              ) : (
+                <Text style={styles.postButtonText}>Post</Text>
+              )}
             </Pressable>
           </View>
         </View>
