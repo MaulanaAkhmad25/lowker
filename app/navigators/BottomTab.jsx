@@ -2,12 +2,10 @@ import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Home from "../screens/Home";
 import AddPost from "../screens/AddPost";
-import { useNavigation } from "@react-navigation/native";
 import UserProfile from "../screens/UserProfile";
 const Tab = createBottomTabNavigator();
 
 export default function BottomTab() {
-  const navigate = useNavigation();
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
