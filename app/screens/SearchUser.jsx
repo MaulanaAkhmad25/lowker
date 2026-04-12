@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -6,48 +6,112 @@ import {
   KeyboardAvoidingView,
   TextInput,
   Pressable,
-  Image,
   FlatList,
+  ActivityIndicator,
+  Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useNavigation } from "@react-navigation/native";
+import { getItem } from "expo-secure-store";
+import { gql } from "@apollo/client";
+import { useMutation, useQuery } from "@apollo/client/react";
 
-const dummyUsers = [
-  {
-    _id: "69d5e025ed3774462762a4fb",
-    name: "Aditya Rahman",
-    username: "aditya",
-    avatar:
-      "https://plus.unsplash.com/premium_vector-1727953894835-e3945c47a7c0?q=80&w=880&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
-  },
-  {
-    _id: "69d5ef1dd8bfef6832b31b89",
-    name: "Rahman Manurung",
-    username: "rahman",
-    avatar:
-      "https://plus.unsplash.com/premium_vector-1727956884969-54163b86407e?q=80&w=880&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
-  },
-  {
-    _id: "69d59a5216e5d14ea1c969d2",
-    name: "Budi Santoso",
-    username: "budisantoso",
-    avatar:
-      "https://plus.unsplash.com/premium_vector-1727953894835-e3945c47a7c0?q=80&w=880&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
-  },
-];
+const SEARCH_USER = gql`
+  query SearchUser($name: String) {
+    searchUser(name: $name) {
+      _id
+      name
+      username
+    }
+  }
+`;
+
+const GET_USER_BY_ID = gql`
+  query GetUserById($id: ID!) {
+    getUserById(id: $id) {
+      _id
+      followingUsers {
+        _id
+      }
+    }
+  }
+`;
+
+const FOLLOW_USER = gql`
+  mutation FollowUser($followingId: ID!) {
+    followUser(followingId: $followingId) {
+      _id
+      followerId
+      followingId
+    }
+  }
+`;
+
+function decodeJwt(token) {
+  try {
+    const payload = token.split(".")[1];
+    const base64 = payload.replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(base64));
+  } catch {
+    return null;
+  }
+}
 
 export default function SearchUser() {
   const navigation = useNavigation();
   const [search, setSearch] = useState("");
 
-  const filteredUsers = search
-    ? dummyUsers.filter(
-        (user) =>
-          user.name.toLowerCase().includes(search.toLowerCase()) ||
-          user.username.toLowerCase().includes(search.toLowerCase())
-      )
-    : [];
+  const token = getItem("token");
+  const currentUser = token ? decodeJwt(token) : null;
+  const currentUserId = currentUser?.id;
+
+  const { data, loading, error } = useQuery(SEARCH_USER, {
+    variables: { name: search },
+    skip: !search,
+    fetchPolicy: "network-only",
+  });
+
+  const { data: userData } = useQuery(GET_USER_BY_ID, {
+    variables: { id: currentUserId },
+    skip: !currentUserId,
+  });
+
+  const [followedIds, setFollowedIds] = useState(new Set());
+  const [pendingId, setPendingId] = useState(null);
+  const [followUser] = useMutation(FOLLOW_USER);
+
+  useEffect(() => {
+    const list = userData?.getUserById?.followingUsers;
+    if (list) {
+      setFollowedIds(new Set(list.map((u) => u._id)));
+    }
+  }, [userData]);
+
+  const users = (data?.searchUser || []).filter(
+    (user) => user._id !== currentUserId,
+  );
+
+  const handleFollow = async (followingId) => {
+    if (followedIds.has(followingId) || pendingId) return;
+    setPendingId(followingId);
+    try {
+      await followUser({ variables: { followingId } });
+      setFollowedIds((prev) => {
+        const next = new Set(prev);
+        next.add(followingId);
+        return next;
+      });
+    } catch (err) {
+      const message =
+        err?.graphQLErrors?.[0]?.message ||
+        err?.message ||
+        "Failed to follow user";
+      Alert.alert("Follow failed", message);
+    } finally {
+      setPendingId(null);
+    }
+  };
 
   return (
     <SafeAreaView style={{ flex: 1 }}>
@@ -68,29 +132,68 @@ export default function SearchUser() {
           {search.length > 0 && (
             <View style={styles.searchResultContainer}>
               <Text style={{ padding: 10, color: "gray" }}>Search Result</Text>
-              <FlatList
-                data={filteredUsers}
-                keyExtractor={(item) => item._id}
-                renderItem={({ item }) => (
-                  <View style={styles.userRow}>
-                    <Image
-                      source={{ uri: item.avatar }}
-                      style={styles.userAvatar}
-                    />
-                    <Text style={{ flex: 1, fontSize: 16, fontWeight: "bold" }}>
-                      {item.name}
+              {loading ? (
+                <ActivityIndicator
+                  size="small"
+                  color="#0a66c2"
+                  style={{ padding: 10 }}
+                />
+              ) : error ? (
+                <Text style={{ padding: 10, color: "red" }}>
+                  Error: {error.message}
+                </Text>
+              ) : (
+                <FlatList
+                  data={users}
+                  keyExtractor={(item) => item._id}
+                  keyboardShouldPersistTaps="handled"
+                  renderItem={({ item }) => {
+                    const isFollowing = followedIds.has(item._id);
+                    const isPending = pendingId === item._id;
+                    return (
+                      <View style={styles.userRow}>
+                        <View style={styles.userAvatar}>
+                          <Ionicons name="person" size={24} color="gray" />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ fontSize: 16, fontWeight: "bold" }}>
+                            {item.name}
+                          </Text>
+                          <Text style={{ fontSize: 12, color: "gray" }}>
+                            @{item.username}
+                          </Text>
+                        </View>
+                        <Pressable
+                          style={[
+                            styles.followButton,
+                            isFollowing && styles.followButtonActive,
+                          ]}
+                          onPress={() => handleFollow(item._id)}
+                          disabled={isFollowing || isPending}
+                        >
+                          {isPending ? (
+                            <ActivityIndicator size="small" color="#0a66c2" />
+                          ) : (
+                            <Text
+                              style={[
+                                styles.followButtonText,
+                                isFollowing && styles.followButtonTextActive,
+                              ]}
+                            >
+                              {isFollowing ? "Following" : "Follow"}
+                            </Text>
+                          )}
+                        </Pressable>
+                      </View>
+                    );
+                  }}
+                  ListEmptyComponent={
+                    <Text style={{ padding: 10, color: "gray" }}>
+                      No users found
                     </Text>
-                    <Pressable style={styles.followButton}>
-                      <Text style={styles.followButtonText}>Follow</Text>
-                    </Pressable>
-                  </View>
-                )}
-                ListEmptyComponent={
-                  <Text style={{ padding: 10, color: "gray" }}>
-                    No users found
-                  </Text>
-                }
-              />
+                  }
+                />
+              )}
             </View>
           )}
         </View>
@@ -131,8 +234,9 @@ const styles = StyleSheet.create({
     width: 50,
     height: 50,
     borderRadius: 100,
-    borderWidth: 1,
-    borderColor: "gray",
+    backgroundColor: "#e0e0e0",
+    alignItems: "center",
+    justifyContent: "center",
   },
   followButton: {
     borderWidth: 1,
@@ -141,9 +245,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 6,
   },
+  followButtonActive: {
+    borderColor: "gray",
+    backgroundColor: "#f0f0f0",
+  },
   followButtonText: {
     color: "#0a66c2",
     fontWeight: "bold",
     fontSize: 14,
+  },
+  followButtonTextActive: {
+    color: "gray",
   },
 });
