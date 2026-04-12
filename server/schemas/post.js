@@ -53,7 +53,7 @@ const typeDefs = `#graphql
   }
 
   type Like {
-    name: String
+    username: String
     createdAt: String
     updatedAt: String
   }
@@ -84,7 +84,8 @@ const resolvers = {
       return posts;
     },
     getPostById: async (_, { id }) => {
-      return await PostModel.getPostById(id);
+      const result = await PostModel.getPostById(id);
+      return result;
     },
   },
   Mutation: {
