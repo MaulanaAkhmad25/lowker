@@ -8,6 +8,7 @@ import {
   Dimensions,
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { useNavigation } from "@react-navigation/native";
 
 const screenWidth = Dimensions.get("window").width;
 
@@ -28,6 +29,7 @@ function getTimeAgo(dateString) {
 }
 
 export default function PostCard({ post }) {
+  const navigation = useNavigation();
   const [expanded, setExpanded] = useState(false);
   const [imageHeight, setImageHeight] = useState(screenWidth);
 
@@ -59,19 +61,21 @@ export default function PostCard({ post }) {
       </View>
 
       {/* Content */}
-      <Text style={style.contentText} numberOfLines={expanded ? undefined : 2}>
-        {expanded
-          ? post.content
-          : post.content.length > 70
-            ? post.content.slice(0, 70)
-            : post.content}
-        {!expanded && post.content.length > 70 && (
-          <Text style={style.moreText} onPress={() => setExpanded(true)}>
-            {" "}
-            ...more
-          </Text>
-        )}
-      </Text>
+      <Pressable onPress={() => navigation.navigate("PostDetail", { post })}>
+        <Text style={style.contentText} numberOfLines={expanded ? undefined : 2}>
+          {expanded
+            ? post.content
+            : post.content.length > 70
+              ? post.content.slice(0, 70)
+              : post.content}
+          {!expanded && post.content.length > 70 && (
+            <Text style={style.moreText} onPress={() => setExpanded(true)}>
+              {" "}
+              ...more
+            </Text>
+          )}
+        </Text>
+      </Pressable>
 
       {/* Tags - only show when expanded */}
       {expanded && post.tags && post.tags.length > 0 && (
@@ -80,11 +84,13 @@ export default function PostCard({ post }) {
 
       {/* Post Image */}
       {post.imgUrl && (
-        <Image
-          source={{ uri: post.imgUrl }}
-          style={{ width: screenWidth, height: imageHeight }}
-          resizeMode="cover"
-        />
+        <Pressable onPress={() => navigation.navigate("PostDetail", { post })}>
+          <Image
+            source={{ uri: post.imgUrl }}
+            style={{ width: screenWidth, height: imageHeight }}
+            resizeMode="cover"
+          />
+        </Pressable>
       )}
 
       {/* Likes & Comments count */}
@@ -104,7 +110,10 @@ export default function PostCard({ post }) {
           <Ionicons name="thumbs-up-outline" size={20} color="#666" />
           <Text style={style.actionText}>Like</Text>
         </Pressable>
-        <Pressable style={style.actionButton}>
+        <Pressable
+          style={style.actionButton}
+          onPress={() => navigation.navigate("PostDetail", { post })}
+        >
           <Ionicons name="chatbubble-outline" size={20} color="#666" />
           <Text style={style.actionText}>Comment</Text>
         </Pressable>
