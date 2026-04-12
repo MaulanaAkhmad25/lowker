@@ -12,9 +12,6 @@ const typeDefs = `#graphql
     updatedAt: String
   }
 
-  type Query {
-    follows: [Follow]
-  }
 
   type Mutation {
     followUser(followingId: ID!): Follow
